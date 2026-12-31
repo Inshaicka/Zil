@@ -13,6 +13,7 @@ on:
       - "tools/analyze_paks.py"
       - "tools/commit_reports.sh"
       - "tools/deep_dive.py"
+      - "tools/extract_images.py"
   workflow_dispatch:
 
 permissions:
@@ -40,13 +41,17 @@ jobs:
           python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-summary.md summary
           python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-report.md full
           python3 tools/deep_dive.py work/original/zil130g_v1.zip reports/deep-dive.md
-          wc -c reports/*.md
+          python3 tools/extract_images.py work/original/zil130g_v1.zip reports/shop-images
+          wc -c reports/*.md; ls -lh reports/shop-images
 
       - name: Commit summary report
         run: bash tools/commit_reports.sh "Add pak summary report (CI)" reports/paks-summary.md reports/explore-report.md
 
       - name: Commit deep dive
         run: bash tools/commit_reports.sh "Add deep dive report (CI)" reports/deep-dive.md
+
+      - name: Commit shop images
+        run: bash tools/commit_reports.sh "Add truck shop images (CI)" reports/shop-images
 
       - name: Commit full pak report
         run: bash tools/commit_reports.sh "Add full pak report (CI)" reports/paks-report.md

@@ -28,6 +28,15 @@ def fmt(n: int) -> str:
 
 
 def decode(raw: bytes) -> str:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    # heuristic: lots of NUL bytes in even positions -> UTF-16LE without BOM
+    sample = raw[:400]
+    if len(sample) > 20 and sample[1::2].count(0) > len(sample) // 8:
+        try:
+            return raw.decode("utf-16le")
+        except UnicodeDecodeError:
+            pass
     for enc in ("utf-8", "cp1251", "latin-1"):
         try:
             return raw.decode(enc)
@@ -104,12 +113,32 @@ def main() -> int:
     lines.append(f"## Mesh -> textures mentioned in mesh binary "
                  f"(platform pak: `{pc_names[0] if pc_names else '-'}`, {len(texture_stems)} textures)")
     lines.append("")
+    # variant search: full stem, stem without __suffix, stem without leading "NNN_"
+    variant_to_stems = defaultdict(set)
+    for stem in texture_stems:
+        variant_to_stems[stem].add(stem)
+        if "__" in stem:
+            variant_to_stems[stem.split("__", 1)[0]].add(stem)
+        if "_" in stem:
+            variant_to_stems[stem.split("_", 1)[1]].add(stem)
     mesh_textures = {}
     for base, (full, data) in sorted(meshes.items()):
-        hits = sorted(stem for stem in texture_stems if stem.encode() in data)
+        hits = set()
+        for variant, stems in variant_to_stems.items():
+            if variant.encode() in data:
+                hits.update(stems)
+        hits = sorted(hits)
         mesh_textures[base] = hits
         lines.append(f"- `{base}` ({fmt(len(data))}) -> {len(hits)} texture(s): "
                      + (", ".join(hits) if hits else "(none found)"))
+    lines.append("")
+    lines.append("### Printable strings in meshes containing 'zil131' or '131_zil'")
+    lines.append("")
+    for base, (full, data) in sorted(meshes.items()):
+        strs = re.findall(rb"[ -~]{4,}", data)
+        interesting = sorted({s.decode() for s in strs if b"zil131" in s.lower() or b"131_zil" in s.lower()})
+        if interesting:
+            lines.append(f"- `{base}`: " + ", ".join(f"`{s}`" for s in interesting[:20]))
     lines.append("")
 
     # sample of printable strings from one mesh, to learn the format
@@ -155,6 +184,8 @@ def main() -> int:
         lines.append(f"- Socket tags ({len(sockets)}): {sorted(set(sockets))}")
         sock_types = sorted(set(re.findall(r"<\w*Socket\b[^>]*Type=\"([^\"]+)\"", text)))
         lines.append(f"- Socket Types: {', '.join('`'+s+'`' for s in sock_types) or '(none)'}")
+        sock_names = sorted(set(re.findall(r"<Socket\b[^>]*Names=\"([^\"]+)\"", text)))
+        lines.append(f"- Socket Names (addon sockets): {', '.join('`'+s+'`' for s in sock_names) or '(none)'}")
         lines.append(f"- All Type= values (incl addon/tuning refs): "
                      + ", ".join("`" + t + "`" for t in sorted(set(attrs(text, "Type")))))
         lines.append(f"- All File= values: "
