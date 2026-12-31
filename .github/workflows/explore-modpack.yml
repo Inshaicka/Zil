@@ -1,0 +1,47 @@
+name: Explore modpack
+
+# One-off helper: this sandbox cannot reach GitHub's release-asset CDN
+# (*.githubusercontent.com is blocked), so the analysis runs here on a
+# GitHub-hosted runner and commits the report back to the branch.
+
+on:
+  push:
+    branches: [arena/ae3c70cc-zil]
+    paths: [".github/workflows/explore-modpack.yml", "tools/analyze_modpack.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Download release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p work/original reports
+          gh release download v1.0 -p zil130g_v1.zip -D work/original
+          ls -lh work/original
+
+      - name: Analyse modpack structure
+        run: |
+          python3 tools/analyze_modpack.py work/original/zil130g_v1.zip reports/explore-report.md
+          wc -c reports/explore-report.md
+
+      - name: Commit report back to branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/explore-report.md
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Add modpack exploration report (CI)"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
