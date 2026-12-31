@@ -1,0 +1,62 @@
+name: Build ZIL-131-only PC mod
+
+# Builds a PC-only trimmed version of the modpack (only the z4327 truck,
+# a.k.a. the shop's "Z-4327" with the 131-family sounds/textures/addons).
+# Runs on a GitHub runner because this sandbox cannot reach GitHub's
+# release-asset CDN; with upload=true it also publishes a release asset.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Publish the built zip as a release asset"
+        type: boolean
+        default: false
+  push:
+    branches: [arena/ae3c70cc-zil]
+    paths:
+      - ".github/workflows/build-mod.yml"
+      - "tools/build_zil131_only.py"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Download original modpack
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p work/original dist reports
+          gh release download v1.0 -p zil130g_v1.zip -D work/original
+          ls -lh work/original
+
+      - name: Build trimmed PC-only modpack
+        run: |
+          python3 tools/build_zil131_only.py work/original/zil130g_v1.zip dist/zil131_only_pc.zip reports/build-report.md
+          ls -lh dist
+          unzip -t dist/zil131_only_pc.zip
+          unzip -l dist/zil131_only_pc.zip
+
+      - name: Commit build report
+        run: bash tools/commit_reports.sh "Add ZIL-131-only build report (CI)" reports/build-report.md
+
+      - name: Publish release asset
+        if: ${{ inputs.upload }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view zil131-only-pc >/dev/null 2>&1; then
+            gh release upload zil131-only-pc dist/zil131_only_pc.zip --clobber
+          else
+            gh release create zil131-only-pc dist/zil131_only_pc.zip \
+              --title "ZIL-131 only (PC)" \
+              --notes "Обрезанная версия zil130g_v1: только ПК (pc.pak + zil130g.pak), только грузовик z4327 (в магазине «З-4327») с его колёсами, аддонами, прицепами, текстурами и звуками. Консольные паки и остальные 4 грузовика вырезаны."
+          fi
+          gh release view zil131-only-pc --json tagName,name,assets
