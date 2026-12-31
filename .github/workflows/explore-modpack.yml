@@ -12,6 +12,7 @@ on:
       - "tools/analyze_modpack.py"
       - "tools/analyze_paks.py"
       - "tools/commit_reports.sh"
+      - "tools/deep_dive.py"
   workflow_dispatch:
 
 permissions:
@@ -38,10 +39,14 @@ jobs:
           python3 tools/analyze_modpack.py work/original/zil130g_v1.zip reports/explore-report.md
           python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-summary.md summary
           python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-report.md full
-          wc -c reports/explore-report.md reports/paks-summary.md reports/paks-report.md
+          python3 tools/deep_dive.py work/original/zil130g_v1.zip reports/deep-dive.md
+          wc -c reports/*.md
 
       - name: Commit summary report
         run: bash tools/commit_reports.sh "Add pak summary report (CI)" reports/paks-summary.md reports/explore-report.md
+
+      - name: Commit deep dive
+        run: bash tools/commit_reports.sh "Add deep dive report (CI)" reports/deep-dive.md
 
       - name: Commit full pak report
         run: bash tools/commit_reports.sh "Add full pak report (CI)" reports/paks-report.md
