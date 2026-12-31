@@ -7,7 +7,11 @@ name: Explore modpack
 on:
   push:
     branches: [arena/ae3c70cc-zil]
-    paths: [".github/workflows/explore-modpack.yml", "tools/analyze_modpack.py"]
+    paths:
+      - ".github/workflows/explore-modpack.yml"
+      - "tools/analyze_modpack.py"
+      - "tools/analyze_paks.py"
+      - "tools/commit_reports.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,16 +36,12 @@ jobs:
       - name: Analyse modpack structure
         run: |
           python3 tools/analyze_modpack.py work/original/zil130g_v1.zip reports/explore-report.md
-          wc -c reports/explore-report.md
+          python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-summary.md summary
+          python3 tools/analyze_paks.py work/original/zil130g_v1.zip reports/paks-report.md full
+          wc -c reports/explore-report.md reports/paks-summary.md reports/paks-report.md
 
-      - name: Commit report back to branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/explore-report.md reports/paks-report.md
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "Add modpack exploration report (CI)"
-            git push origin HEAD:${GITHUB_REF_NAME}
-          fi
+      - name: Commit summary report
+        run: bash tools/commit_reports.sh "Add pak summary report (CI)" reports/paks-summary.md reports/explore-report.md
+
+      - name: Commit full pak report
+        run: bash tools/commit_reports.sh "Add full pak report (CI)" reports/paks-report.md

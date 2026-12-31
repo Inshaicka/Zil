@@ -18,6 +18,9 @@ import zipfile
 from collections import Counter, defaultdict
 
 
+MODE = "full"
+
+
 def fmt(n: int) -> str:
     for unit in ("B", "KiB", "MiB", "GiB"):
         if abs(n) < 1024 or unit == "GiB":
@@ -124,6 +127,10 @@ def analyse_pak(name, data, lines, text_budget):
         lines.append(f"- `{i.filename}` ({fmt(i.file_size)})")
     lines.append("")
 
+    if MODE == "summary":
+        filemap = {i.filename: i.file_size for i in infos}
+        return filemap, zf
+
     # small text contents (shared budget across paks)
     lines.append("### Small text files (contents, truncated)")
     lines.append("")
@@ -170,9 +177,12 @@ def analyse_pak(name, data, lines, text_budget):
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    global MODE
+    if len(sys.argv) not in (3, 4):
         print(__doc__)
         return 2
+    if len(sys.argv) == 4:
+        MODE = sys.argv[3]
     zip_path, out_path = sys.argv[1], sys.argv[2]
     lines = [f"# Pak analysis: `{zip_path}`", ""]
     pak_maps = {}
@@ -181,7 +191,7 @@ def main() -> int:
         entries = [i for i in outer.infolist() if not i.is_dir()]
         lines.append(f"Outer zip entries: {[i.filename for i in entries]}")
         lines.append("")
-        text_budget = [2_000_000]  # chars of text-file contents in the report
+        text_budget = [800_000]  # chars of text-file contents in the report
         for entry in entries:
             data = outer.read(entry)
             fmap, _ = analyse_pak(entry.filename, data, lines, text_budget)
